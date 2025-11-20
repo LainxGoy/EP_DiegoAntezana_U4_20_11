@@ -1,103 +1,87 @@
 package com.example.ep_diegoantezana_u4_20_11.data.model;
 
-import com.google.gson.annotations.SerializedName;
-
 public class Empresa {
-    @SerializedName("IdEmpresa")
-    private Integer idEmpresa;
-    
-    @SerializedName("Nombre")
-    private String nombre;
-    
-    @SerializedName("Telefonos")
-    private String telefonos;
-    
-    @SerializedName("Domicilio")
-    private String domicilio;
-    
-    @SerializedName("Observaciones")
-    private String observaciones;
-    
-    @SerializedName("Contacto")
-    private String contacto;
-    
-    @SerializedName("Abreviatura")
-    private String abreviatura;
-    
+    private Integer IdEmpresa;
+    private String Nombre;
+    private String Telefonos;
+    private String Domicilio;
+    private String Observaciones;
+    private String Contacto;
+    private String Abreviatura;
     private boolean isPendingSync = false;
     private boolean isDeleted = false;
 
     public Empresa() {
     }
 
-    public Empresa(Integer idEmpresa, String nombre, String telefonos, String domicilio,
-                   String observaciones, String contacto, String abreviatura,
+    public Empresa(Integer IdEmpresa, String Nombre, String Telefonos, String Domicilio,
+                   String Observaciones, String Contacto, String Abreviatura,
                    boolean isPendingSync, boolean isDeleted) {
-        this.idEmpresa = idEmpresa;
-        this.nombre = nombre;
-        this.telefonos = telefonos;
-        this.domicilio = domicilio;
-        this.observaciones = observaciones;
-        this.contacto = contacto;
-        this.abreviatura = abreviatura;
+        this.IdEmpresa = IdEmpresa;
+        this.Nombre = Nombre;
+        this.Telefonos = Telefonos;
+        this.Domicilio = Domicilio;
+        this.Observaciones = Observaciones;
+        this.Contacto = Contacto;
+        this.Abreviatura = Abreviatura;
         this.isPendingSync = isPendingSync;
         this.isDeleted = isDeleted;
     }
 
     public Integer getIdEmpresa() {
-        return idEmpresa;
+        return IdEmpresa;
     }
 
-    public void setIdEmpresa(Integer idEmpresa) {
-        this.idEmpresa = idEmpresa;
+    public void setIdEmpresa(Integer IdEmpresa) {
+        this.IdEmpresa = IdEmpresa;
     }
 
     public String getNombre() {
-        return nombre;
+        return Nombre;
     }
 
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
+    public void setNombre(String Nombre) {
+        this.Nombre = Nombre;
     }
 
     public String getTelefonos() {
-        return telefonos;
+        return Telefonos;
     }
 
-    public void setTelefonos(String telefonos) {
-        this.telefonos = telefonos;
+    public void setTelefonos(String Telefonos) {
+        this.Telefonos = Telefonos;
     }
 
     public String getDomicilio() {
-        return domicilio;
+        return Domicilio;
     }
 
-    public void setDomicilio(String domicilio) {
-        this.domicilio = domicilio;
+    public void setDomicilio(String Domicilio) {
+        this.Domicilio = Domicilio;
     }
 
     public String getObservaciones() {
-        return observaciones;
+        return Observaciones;
     }
 
-    public void setObservaciones(String observaciones) {
-        this.observaciones = observaciones;
+    public void setObservaciones(String Observaciones) {
+        this.Observaciones = Observaciones;
     }
 
     public String getContacto() {
-        return contacto;
+        return Contacto;
     }
 
-    public void setContacto(String contacto) {
-        this.contacto = contacto;
+    public void setContacto(String Contacto) {
+        this.Contacto = Contacto;
     }
 
     public String getAbreviatura() {
-        return abreviatura;
+        return Abreviatura;
     }
 
-    public void setAbreviatura(String abreviatura) {
-        this.abreviatura = abreviatura;
+    public void setAbreviatura(String Abreviatura) {
+        this.Abreviatura = Abreviatura;
     }
 
     public boolean isPendingSync() {

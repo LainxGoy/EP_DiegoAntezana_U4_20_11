@@ -15,24 +15,28 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ep_diegoantezana_u4_20_11.data.database.DBHelper;
 import com.example.ep_diegoantezana_u4_20_11.data.model.Empresa;
-import com.example.ep_diegoantezana_u4_20_11.network.ApiService;
-import com.example.ep_diegoantezana_u4_20_11.network.RetrofitClient;
 import com.example.ep_diegoantezana_u4_20_11.utils.NetworkUtils;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.lang.reflect.Type;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
+    private static final String BASE_URL = "http://apijobs.somee.com/api/";
     private RecyclerView recyclerView;
     private EmpresaAdapter adapter;
     private DBHelper dbHelper;
-    private ApiService apiService;
     private List<Empresa> empresasList;
     private Handler mainHandler;
+    private Gson gson;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +44,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         dbHelper = new DBHelper(this);
-        apiService = RetrofitClient.getInstance().getApiService();
+        gson = new Gson();
         mainHandler = new Handler(Looper.getMainLooper());
         empresasList = new ArrayList<>();
 
@@ -64,61 +68,80 @@ public class MainActivity extends AppCompatActivity {
     private void loadFromAPI() {
         if (NetworkUtils.isNetworkAvailable(this)) {
             Log.d("MainActivity", "Cargando datos de la API...");
-            apiService.getAllEmpresas().enqueue(new Callback<List<Empresa>>() {
+            new Thread(new Runnable() {
                 @Override
-                public void onResponse(Call<List<Empresa>> call, Response<List<Empresa>> response) {
-                    Log.d("MainActivity", "Respuesta recibida. Código: " + response.code());
-                    if (response.isSuccessful() && response.body() != null) {
-                        Log.d("MainActivity", "Empresas recibidas: " + response.body().size());
-                        new Thread(new Runnable() {
-                            @Override
-                            public void run() {
-                                int count = 0;
-                                for (Empresa empresa : response.body()) {
-                                    empresa.setPendingSync(false);
-                                    empresa.setDeleted(false);
-                                    dbHelper.insertEmpresa(empresa);
-                                    count++;
-                                    Log.d("MainActivity", "Empresa guardada: " + empresa.getNombre());
-                                }
-                                Log.d("MainActivity", "Total empresas guardadas: " + count);
-                                mainHandler.post(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        loadFromDatabase();
-                                    }
-                                });
+                public void run() {
+                    try {
+                        List<Empresa> empresas = getAllEmpresasFromAPI();
+                        if (empresas != null) {
+                            Log.d("MainActivity", "Empresas recibidas: " + empresas.size());
+                            int count = 0;
+                            for (Empresa empresa : empresas) {
+                                empresa.setPendingSync(false);
+                                empresa.setDeleted(false);
+                                dbHelper.insertEmpresa(empresa);
+                                count++;
+                                Log.d("MainActivity", "Empresa guardada: " + empresa.getNombre());
                             }
-                        }).start();
-                    } else {
-                        Log.e("MainActivity", "Error en respuesta: " + response.code() + " - " + response.message());
+                            Log.d("MainActivity", "Total empresas guardadas: " + count);
+                            mainHandler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    loadFromDatabase();
+                                }
+                            });
+                        } else {
+                            loadFromDatabase();
+                        }
+                    } catch (Exception e) {
+                        Log.e("MainActivity", "Error en llamada API: " + e.getMessage());
+                        e.printStackTrace();
                         mainHandler.post(new Runnable() {
                             @Override
                             public void run() {
-                                Toast.makeText(MainActivity.this, "Error al cargar: " + response.code(), Toast.LENGTH_SHORT).show();
+                                Toast.makeText(MainActivity.this, "Error de conexión: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                             }
                         });
                         loadFromDatabase();
                     }
                 }
-
-                @Override
-                public void onFailure(Call<List<Empresa>> call, Throwable t) {
-                    Log.e("MainActivity", "Error en llamada API: " + t.getMessage());
-                    t.printStackTrace();
-                    mainHandler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(MainActivity.this, "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                    loadFromDatabase();
-                }
-            });
+            }).start();
         } else {
             Log.d("MainActivity", "No hay conexión a internet");
             loadFromDatabase();
         }
+    }
+
+    private List<Empresa> getAllEmpresasFromAPI() {
+        try {
+            URL url = new URL(BASE_URL + "Empresas");
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+
+            int responseCode = connection.getResponseCode();
+            Log.d("MainActivity", "Respuesta recibida. Código: " + responseCode);
+
+            if (responseCode == HttpURLConnection.HTTP_OK) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+                reader.close();
+
+                Type listType = new TypeToken<List<Empresa>>(){}.getType();
+                return gson.fromJson(response.toString(), listType);
+            }
+            connection.disconnect();
+        } catch (Exception e) {
+            Log.e("MainActivity", "Error: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return null;
     }
 
     private void loadFromDatabase() {
@@ -231,32 +254,12 @@ public class MainActivity extends AppCompatActivity {
                 empresa.setIdEmpresa((int) id);
 
                 if (NetworkUtils.isNetworkAvailable(MainActivity.this)) {
-                    apiService.createEmpresa(empresa).enqueue(new Callback<Empresa>() {
-                        @Override
-                        public void onResponse(Call<Empresa> call, Response<Empresa> response) {
-                            if (response.isSuccessful() && response.body() != null) {
-                                new Thread(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        Empresa created = response.body();
-                                        dbHelper.deleteEmpresa(empresa.getIdEmpresa());
-                                        created.setPendingSync(false);
-                                        dbHelper.insertEmpresa(created);
-                                        mainHandler.post(new Runnable() {
-                                            @Override
-                                            public void run() {
-                                                loadFromDatabase();
-                                            }
-                                        });
-                                    }
-                                }).start();
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(Call<Empresa> call, Throwable t) {
-                        }
-                    });
+                    Empresa created = createEmpresaInAPI(empresa);
+                    if (created != null) {
+                        dbHelper.deleteEmpresa(empresa.getIdEmpresa());
+                        created.setPendingSync(false);
+                        dbHelper.insertEmpresa(created);
+                    }
                 }
 
                 mainHandler.post(new Runnable() {
@@ -270,6 +273,40 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
+    private Empresa createEmpresaInAPI(Empresa empresa) {
+        try {
+            URL url = new URL(BASE_URL + "Empresas");
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setDoOutput(true);
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+
+            String json = gson.toJson(empresa);
+            OutputStream os = connection.getOutputStream();
+            os.write(json.getBytes("UTF-8"));
+            os.close();
+
+            int responseCode = connection.getResponseCode();
+            if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_CREATED) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+                reader.close();
+                connection.disconnect();
+                return gson.fromJson(response.toString(), Empresa.class);
+            }
+            connection.disconnect();
+        } catch (Exception e) {
+            Log.e("MainActivity", "Error al crear: " + e.getMessage());
+        }
+        return null;
+    }
+
     private void updateEmpresa(Empresa empresa) {
         new Thread(new Runnable() {
             @Override
@@ -278,31 +315,11 @@ public class MainActivity extends AppCompatActivity {
                 dbHelper.updateEmpresa(empresa);
 
                 if (NetworkUtils.isNetworkAvailable(MainActivity.this)) {
-                    apiService.updateEmpresa(empresa.getIdEmpresa(), empresa).enqueue(new Callback<Empresa>() {
-                        @Override
-                        public void onResponse(Call<Empresa> call, Response<Empresa> response) {
-                            if (response.isSuccessful() && response.body() != null) {
-                                new Thread(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        Empresa updated = response.body();
-                                        updated.setPendingSync(false);
-                                        dbHelper.updateEmpresa(updated);
-                                        mainHandler.post(new Runnable() {
-                                            @Override
-                                            public void run() {
-                                                loadFromDatabase();
-                                            }
-                                        });
-                                    }
-                                }).start();
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(Call<Empresa> call, Throwable t) {
-                        }
-                    });
+                    Empresa updated = updateEmpresaInAPI(empresa);
+                    if (updated != null) {
+                        updated.setPendingSync(false);
+                        dbHelper.updateEmpresa(updated);
+                    }
                 }
 
                 mainHandler.post(new Runnable() {
@@ -316,6 +333,40 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
+    private Empresa updateEmpresaInAPI(Empresa empresa) {
+        try {
+            URL url = new URL(BASE_URL + "Empresas/" + empresa.getIdEmpresa());
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("PUT");
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setDoOutput(true);
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+
+            String json = gson.toJson(empresa);
+            OutputStream os = connection.getOutputStream();
+            os.write(json.getBytes("UTF-8"));
+            os.close();
+
+            int responseCode = connection.getResponseCode();
+            if (responseCode == HttpURLConnection.HTTP_OK) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+                reader.close();
+                connection.disconnect();
+                return gson.fromJson(response.toString(), Empresa.class);
+            }
+            connection.disconnect();
+        } catch (Exception e) {
+            Log.e("MainActivity", "Error al actualizar: " + e.getMessage());
+        }
+        return null;
+    }
+
     private void deleteEmpresaAction(Empresa empresa) {
         new Thread(new Runnable() {
             @Override
@@ -323,15 +374,7 @@ public class MainActivity extends AppCompatActivity {
                 dbHelper.deleteEmpresa(empresa.getIdEmpresa());
 
                 if (NetworkUtils.isNetworkAvailable(MainActivity.this)) {
-                    apiService.deleteEmpresa(empresa.getIdEmpresa()).enqueue(new Callback<Void>() {
-                        @Override
-                        public void onResponse(Call<Void> call, Response<Void> response) {
-                        }
-
-                        @Override
-                        public void onFailure(Call<Void> call, Throwable t) {
-                        }
-                    });
+                    deleteEmpresaFromAPI(empresa.getIdEmpresa());
                 }
 
                 mainHandler.post(new Runnable() {
@@ -343,6 +386,21 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         }).start();
+    }
+
+    private void deleteEmpresaFromAPI(int id) {
+        try {
+            URL url = new URL(BASE_URL + "Empresas/" + id);
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("DELETE");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+
+            int responseCode = connection.getResponseCode();
+            connection.disconnect();
+        } catch (Exception e) {
+            Log.e("MainActivity", "Error al eliminar: " + e.getMessage());
+        }
     }
 }
 

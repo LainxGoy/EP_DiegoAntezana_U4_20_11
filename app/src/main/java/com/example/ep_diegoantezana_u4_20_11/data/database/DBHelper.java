@@ -6,7 +6,6 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import com.example.ep_diegoantezana_u4_20_11.data.model.Empresa;
-import com.example.ep_diegoantezana_u4_20_11.data.model.Sucursal;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,10 +25,6 @@ public class DBHelper extends SQLiteOpenHelper {
     private static final String COL_IS_PENDING_SYNC = "isPendingSync";
     private static final String COL_IS_DELETED = "isDeleted";
 
-    private static final String TABLE_SUCURSALES = "sucursales";
-    private static final String COL_ID_SUCURSAL = "idSucursal";
-    private static final String COL_ID_EMPRESA_FK = "idEmpresa";
-
     public DBHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
     }
@@ -48,26 +43,11 @@ public class DBHelper extends SQLiteOpenHelper {
                 COL_IS_DELETED + " INTEGER DEFAULT 0" +
                 ")";
 
-        String createSucursalesTable = "CREATE TABLE " + TABLE_SUCURSALES + " (" +
-                COL_ID_SUCURSAL + " INTEGER PRIMARY KEY, " +
-                COL_ID_EMPRESA_FK + " INTEGER NOT NULL, " +
-                COL_NOMBRE + " TEXT NOT NULL, " +
-                COL_TELEFONOS + " TEXT, " +
-                COL_DOMICILIO + " TEXT, " +
-                COL_OBSERVACIONES + " TEXT, " +
-                COL_CONTACTO + " TEXT, " +
-                COL_IS_PENDING_SYNC + " INTEGER DEFAULT 0, " +
-                COL_IS_DELETED + " INTEGER DEFAULT 0, " +
-                "FOREIGN KEY (" + COL_ID_EMPRESA_FK + ") REFERENCES " + TABLE_EMPRESAS + "(" + COL_ID_EMPRESA + ") ON DELETE CASCADE" +
-                ")";
-
         db.execSQL(createEmpresasTable);
-        db.execSQL(createSucursalesTable);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_SUCURSALES);
         db.execSQL("DROP TABLE IF EXISTS " + TABLE_EMPRESAS);
         onCreate(db);
     }
@@ -226,138 +206,6 @@ public class DBHelper extends SQLiteOpenHelper {
         ContentValues values = new ContentValues();
         values.put(COL_IS_PENDING_SYNC, 0);
         db.update(TABLE_EMPRESAS, values, COL_ID_EMPRESA + " = ?", new String[]{String.valueOf(id)});
-    }
-
-    public long insertSucursal(Sucursal sucursal) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues values = new ContentValues();
-        if (sucursal.getIdSucursal() != null) {
-            values.put(COL_ID_SUCURSAL, sucursal.getIdSucursal());
-        }
-        values.put(COL_ID_EMPRESA_FK, sucursal.getIdEmpresa());
-        values.put(COL_NOMBRE, sucursal.getNombre());
-        values.put(COL_TELEFONOS, sucursal.getTelefonos());
-        values.put(COL_DOMICILIO, sucursal.getDomicilio());
-        values.put(COL_OBSERVACIONES, sucursal.getObservaciones());
-        values.put(COL_CONTACTO, sucursal.getContacto());
-        values.put(COL_IS_PENDING_SYNC, sucursal.isPendingSync() ? 1 : 0);
-        values.put(COL_IS_DELETED, sucursal.isDeleted() ? 1 : 0);
-        return db.insert(TABLE_SUCURSALES, null, values);
-    }
-
-    public List<Sucursal> getAllSucursales(Integer idEmpresa) {
-        List<Sucursal> sucursales = new ArrayList<>();
-        SQLiteDatabase db = getReadableDatabase();
-        String selection = idEmpresa != null ? COL_ID_EMPRESA_FK + " = ? AND " + COL_IS_DELETED + " = 0" : COL_IS_DELETED + " = 0";
-        String[] selectionArgs = idEmpresa != null ? new String[]{String.valueOf(idEmpresa)} : null;
-
-        Cursor cursor = db.query(TABLE_SUCURSALES, null, selection, selectionArgs,
-                null, null, COL_NOMBRE + " ASC");
-
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                Sucursal sucursal = new Sucursal(
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_ID_SUCURSAL)),
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_ID_EMPRESA_FK)),
-                        cursor.getString(cursor.getColumnIndexOrThrow(COL_NOMBRE)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_TELEFONOS)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_TELEFONOS)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_DOMICILIO)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_DOMICILIO)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_OBSERVACIONES)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_OBSERVACIONES)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_CONTACTO)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_CONTACTO)),
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_IS_PENDING_SYNC)) == 1,
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_IS_DELETED)) == 1
-                );
-                sucursales.add(sucursal);
-            }
-            cursor.close();
-        }
-        return sucursales;
-    }
-
-    public List<Sucursal> getPendingSyncSucursales() {
-        List<Sucursal> sucursales = new ArrayList<>();
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.query(TABLE_SUCURSALES, null, COL_IS_PENDING_SYNC + " = 1 AND " + COL_IS_DELETED + " = 0",
-                null, null, null, null);
-
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                Sucursal sucursal = new Sucursal(
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_ID_SUCURSAL)),
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_ID_EMPRESA_FK)),
-                        cursor.getString(cursor.getColumnIndexOrThrow(COL_NOMBRE)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_TELEFONOS)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_TELEFONOS)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_DOMICILIO)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_DOMICILIO)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_OBSERVACIONES)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_OBSERVACIONES)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_CONTACTO)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_CONTACTO)),
-                        true,
-                        false
-                );
-                sucursales.add(sucursal);
-            }
-            cursor.close();
-        }
-        return sucursales;
-    }
-
-    public List<Sucursal> getPendingDeleteSucursales() {
-        List<Sucursal> sucursales = new ArrayList<>();
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.query(TABLE_SUCURSALES, null, COL_IS_DELETED + " = 1",
-                null, null, null, null);
-
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                Sucursal sucursal = new Sucursal(
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_ID_SUCURSAL)),
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_ID_EMPRESA_FK)),
-                        cursor.getString(cursor.getColumnIndexOrThrow(COL_NOMBRE)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_TELEFONOS)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_TELEFONOS)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_DOMICILIO)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_DOMICILIO)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_OBSERVACIONES)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_OBSERVACIONES)),
-                        cursor.isNull(cursor.getColumnIndexOrThrow(COL_CONTACTO)) ? null : cursor.getString(cursor.getColumnIndexOrThrow(COL_CONTACTO)),
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_IS_PENDING_SYNC)) == 1,
-                        true
-                );
-                sucursales.add(sucursal);
-            }
-            cursor.close();
-        }
-        return sucursales;
-    }
-
-    public int updateSucursal(Sucursal sucursal) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(COL_NOMBRE, sucursal.getNombre());
-        values.put(COL_TELEFONOS, sucursal.getTelefonos());
-        values.put(COL_DOMICILIO, sucursal.getDomicilio());
-        values.put(COL_OBSERVACIONES, sucursal.getObservaciones());
-        values.put(COL_CONTACTO, sucursal.getContacto());
-        values.put(COL_IS_PENDING_SYNC, sucursal.isPendingSync() ? 1 : 0);
-        values.put(COL_IS_DELETED, sucursal.isDeleted() ? 1 : 0);
-        return db.update(TABLE_SUCURSALES, values, COL_ID_SUCURSAL + " = ?",
-                new String[]{String.valueOf(sucursal.getIdSucursal())});
-    }
-
-    public void deleteSucursal(int id) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.delete(TABLE_SUCURSALES, COL_ID_SUCURSAL + " = ?", new String[]{String.valueOf(id)});
-    }
-
-    public void markSucursalAsDeleted(int id) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(COL_IS_DELETED, 1);
-        values.put(COL_IS_PENDING_SYNC, 1);
-        db.update(TABLE_SUCURSALES, values, COL_ID_SUCURSAL + " = ?", new String[]{String.valueOf(id)});
-    }
-
-    public void clearPendingSyncSucursal(int id) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(COL_IS_PENDING_SYNC, 0);
-        db.update(TABLE_SUCURSALES, values, COL_ID_SUCURSAL + " = ?", new String[]{String.valueOf(id)});
     }
 }
 
